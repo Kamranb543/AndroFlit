@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Base body transitions and defaults */
+body {
+    @apply bg-slate-100 text-slate-900 transition-colors duration-200;
+}
+
+.dark body {
+    @apply bg-slate-950 text-slate-100;
+}
+
+/* Smooth transition utility for all theme changes */
+.transition-theme {
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+@keyframes spin-slow {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.animate-spin-slow {
+    animation: spin-slow 12s linear infinite;
+}
