@@ -16,6 +16,14 @@ pub struct ConnectedDevice {
 const CREATE_NO_WINDOW: u32 = 0x08000000;
 
 fn get_local_adb_path(app: &AppHandle) -> PathBuf {
+    #[cfg(target_os = "windows")]
+    {
+        let p = PathBuf::from("C:\\AndroFlit\\sdk\\platform-tools\\adb.exe");
+        if p.exists() {
+            return p;
+        }
+    }
+
     let mut exe_dir = None;
     if let Ok(exe) = std::env::current_exe() {
         exe_dir = exe.parent().map(|p| p.to_path_buf());
@@ -37,6 +45,14 @@ fn get_local_adb_path(app: &AppHandle) -> PathBuf {
 }
 
 fn get_local_scrcpy_path(app: &AppHandle) -> PathBuf {
+    #[cfg(target_os = "windows")]
+    {
+        let p = PathBuf::from("C:\\AndroFlit\\resources\\scrcpy\\scrcpy.exe");
+        if p.exists() {
+            return p;
+        }
+    }
+
     let mut exe_dir = None;
     if let Ok(exe) = std::env::current_exe() {
         exe_dir = exe.parent().map(|p| p.to_path_buf());

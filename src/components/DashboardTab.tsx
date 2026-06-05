@@ -90,7 +90,7 @@ export default function DashboardTab({
     if (!projectPath) return;
     setActiveTask("fixing_project");
     setNetworkError(false);
-    setFixLogs(["Starting environment auto-repair system...", "Initializing caches at ~/.androflit/..."]);
+    setFixLogs(["Starting environment auto-repair system...", "Initializing AndroFlit cache directory..."]);
     setFixProgress(5);
     setFixStatus("Preparing toolchain downloader...");
 

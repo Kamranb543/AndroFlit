@@ -1,41 +1,12 @@
-1. when we run androflit cmd also opens with it why when i close cmd i see 3 4 cmd clossing in tasb bar they come from nowhere in second and close?
-(one that opens with androflit remains open till i close it but when i close it i see 3 4 more cmds comes and close)
-2. in devices tab it works fine like when we connect phone it detects but sometimes phone is connected but it dont detects as u can see in screen shot
-kamran's s22 is connected but is not beign detected in app now i disconnected and then again i connected it showing again you can in screen shot
-3. after my phone is connected and usb debugging is allowed i see two options mirror screen and run app now i have two questions 
-  i. how run app works? like when we press it do it starts flutter/reactnative server then run app in dev mode in phone?
-  ii.when we press mirror screen 3 4 cmds blink quickly one with adb.exe remain open and one srcpy screen open and we it mirror successfully if i close cmd with adb it closes srcpy also closes
-  iii. when i press run app i see something like this in cmd (shown in screenshot)
-4. i still dont see open folder icon in final build
-5. when i open project in andro flit it says env is perfect but when i try to run (i.e. flutter) server i get this PS D:\workspace\flutter]\flutter_application_1> flutter run        
-[1/3] Android SDK
-  ├─ [1/6] android-arm-profile/windows-x64                       (1.9MB in 2.2s)
-  ├─ [2/6] android-arm-release/windows-x64                       (1.6MB in 1.5s)
-  ├─ [3/6] android-arm64-profile/windows-x64                     (2.1MB in 2.3s)
-  ├─ [4/6] android-arm64-release/windows-x64                     (1.8MB in 1.7s)
-  ├─ [5/6] android-x64-profile/windows-x64                       (2.1MB in 1.9s)
-  └─ [6/6] android-x64-release/windows-x64                       (1.8MB in 1.7s)
-Launching lib\main.dart on SCG13 in debug mode...
-
-ERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH.
-
-Please set the JAVA_HOME variable in your environment to match the
-location of your Java installation.
-Running Gradle task 'assembleDebug'...                             125ms
-Error: Gradle task assembleDebug failed with exit code 1
-PS D:\workspace\flutter]\flutter_application_1> 
-it also shows in dashboard android sdk compile unknown even in react native that i havnt fixed project yet it also shows env is perfect it havent download any jdk or any file but still shows status fine
-6.scrcpy path havent set however adb path is being set 
-
-here is what i want:
-0. i wanna clear everything like any adb any jdk any sdk what ever androflit downloaded or not so that we can test this app from start fresh
-1. i dont want any cmd to run with our androflit app if it is nessesary proecss it should be hidden and run in bg coz it dont looks good
-2. it should detect devices properly
-3. i. i want that our app only mirror the phone it dont handle running app user will run app by server (what ever he is working in  like flutter run etc)
-   ii. when we press mirror screen i dont want 3 4 cmds to blink and dont want adb.exe cmd open and showing in taskbar it should be running in bg and second thing i want that when our sceen mirror it should not open srcpy windo
-      it should mirror screen in our androflit device manager with full screen icon when we press that only andro screen showing same as it shows in srcpy (and very small exit fullscreen icon)
-4. open folder icon should be shown in final build
-5. it should properly analyze our system for project and anything should be downloaded shown in our app ui not in cmd
-6. anythi9ng that our app install (in basic pkgs or dynamic packages should be added in path)
-
-I HOPE YOU UNDERSTAND IT PERFECTLY IF YOU HAVE ANY QUESTIONS FEEL FREE TO ASK!	
+1. right now when i install androflit it works perfectly but one small issue it do installs adb in sdk/platform tools folder but it is not automattically adding env variables for adb or sdk manager (while installation)
+even after downloading jdk (by pressing fix button) it do not add javahome variable also not add jdk bin ->path , also didnt added scrcpy path while installation it is very frustrating for the user 
+2. >[JDK] Extracting [release] (100%): 573/573
+>[SDK_Tools] Downloading: 100.0% (141.9 MB / 141.9 MB) @ 0.0 MB/s
+>[SDK_Tools] Extracting [README] (99%): 104/104
+>[SDK_Platform] Accepting Android SDK licenses...
+>[SDK_Platform] Installing Android Platform 36... look at this it installation stuck no progress shown and it is taking tooo much time to  install android platform 36 , its been 10-15 minutes still not installed
+3. we should add browse files from computer (something like this) in dashboard so that if user already have downloaded the jdk or sdk manually our app also have button to recognize it instead of downloading it again
+it should have ability to recognize zip pkgs or extracted pkgs or we can have something like this (i think this is way better approach) in diagnosed requirements we are showing toolchain readlines in that we show which packages
+installed or which are missing what if we show browse pkg from pc beside missing for exacmple 
+it is writting openJDK 17    (browse files from pc or better icon ) missing
+when user press this user can browser and open jdk folder or zip file with this our app will be more efficient

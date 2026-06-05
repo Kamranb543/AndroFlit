@@ -30,6 +30,7 @@
     ],
     "windows": {
       "nsis": {
+        "template": "installer.nsi",
         "installerHooks": "uninstall.nsi"
       }
     },
