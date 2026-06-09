@@ -1,12 +1,12 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "AndroFlit",
-  "version": "0.1.0",
-  "identifier": "com.androflit.app",
+  "version": "1.0.0",
+  "identifier": "com.androflit.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "npm run build && taskkill /IM tauri-app.exe /F || echo no process",
+    "beforeBuildCommand": "npm run build && taskkill /IM androflit.exe /F || echo no process",
     "frontendDist": "../dist"
   },
   "app": {
@@ -30,6 +30,7 @@
     ],
     "windows": {
       "nsis": {
+        "template": "installer.nsi",
         "installerHooks": "uninstall.nsi"
       }
     },

@@ -63,18 +63,22 @@ pub fn get_dir_size(path: &Path) -> u64 {
 pub fn check_toolchain_status(app: &tauri::AppHandle) -> ToolchainStatus {
     let androflit = crate::scanner::get_androflit_dir();
     
-    // Check JDK
-    let jdk_dir = androflit.join("jdk");
+    // Check JDK directly under C:\AndroFlit starting with "jdk"
     let mut jdk_path_str = String::new();
     let mut jdk_version = "None".to_string();
-    if jdk_dir.exists() {
-        if let Ok(entries) = fs::read_dir(&jdk_dir) {
-            for entry in entries.flatten() {
-                let java_exe = entry.path().join("bin").join("java.exe");
-                if java_exe.exists() {
-                    jdk_path_str = entry.path().to_string_lossy().to_string();
-                    jdk_version = entry.file_name().to_string_lossy().to_string();
-                    break;
+    if let Ok(entries) = fs::read_dir(&androflit) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
+                    if name.starts_with("jdk") {
+                        let java_exe = path.join("bin").join("java.exe");
+                        if java_exe.exists() {
+                            jdk_path_str = path.to_string_lossy().to_string();
+                            jdk_version = name.to_string();
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -98,7 +102,7 @@ pub fn check_toolchain_status(app: &tauri::AppHandle) -> ToolchainStatus {
     }
 
     // Check scrcpy
-    let scrcpy_exe = androflit.join("scrcpy").join("scrcpy.exe");
+    let scrcpy_exe = androflit.join("resources").join("scrcpy").join("scrcpy.exe");
     let scrcpy_path_str = if scrcpy_exe.exists() {
         scrcpy_exe.to_string_lossy().to_string()
     } else {
@@ -174,15 +178,17 @@ pub fn wipe_cache(_app: &tauri::AppHandle) -> Result<(), String> {
     
     // Wiping User Registry environment variables and Path registrations
     let ps_script = "$current = [Environment]::GetEnvironmentVariable('Path', 'User'); \
-                     $paths = $current.Split(';'); \
-                     $newPaths = @(); \
-                     foreach ($p in $paths) { \
-                         if ($p -and $p -notlike '*\\.androflit*' -and $p -notlike '*AndroFlit\\resources*') { \
-                             $newPaths += $p; \
+                     if ($current) { \
+                         $paths = $current.Split(';'); \
+                         $newPaths = @(); \
+                         foreach ($p in $paths) { \
+                             if ($p -and $p -notlike '*androflit*') { \
+                                 $newPaths += $p; \
+                             } \
                          } \
+                         $new = $newPaths -join ';'; \
+                         [Environment]::SetEnvironmentVariable('Path', $new, 'User'); \
                      } \
-                     $new = $newPaths -join ';'; \
-                     [Environment]::SetEnvironmentVariable('Path', $new, 'User'); \
                      [Environment]::SetEnvironmentVariable('ANDROID_HOME', $null, 'User'); \
                      [Environment]::SetEnvironmentVariable('JAVA_HOME', $null, 'User');";
 

@@ -93,7 +93,7 @@ export default function SettingsTab({ status, onRefresh, activeTask, onClearCach
             Toolchain Settings <Cpu className="w-6 h-6 text-cyan-400" />
           </h2>
           <p className="text-slate-400 text-sm mt-1">
-            Monitor local `.androflit` cached binaries, inspect environmental paths, and manage local storage allocations.
+            Monitor local AndroFlit cached binaries, inspect environmental paths, and manage local storage allocations.
           </p>
         </div>
         <button
@@ -119,7 +119,7 @@ export default function SettingsTab({ status, onRefresh, activeTask, onClearCach
               <div className="flex items-center justify-between">
                 <div>
                   <h4 className="text-sm font-bold text-slate-300">Total Cache Size</h4>
-                  <p className="text-slate-500 text-xs mt-1">Files downloaded inside ~/.androflit/ directory.</p>
+                  <p className="text-slate-500 text-xs mt-1">Files downloaded inside AndroFlit cache directory.</p>
                 </div>
                 <span className="text-2xl font-extrabold text-white font-mono bg-slate-900 border border-slate-800 px-4 py-2 rounded-2xl">
                   {status.cache_size_mb.toFixed(1)} MB

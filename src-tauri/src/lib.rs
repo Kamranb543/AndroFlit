@@ -3,7 +3,7 @@ mod downloader;
 mod devices;
 mod setup;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::fs;
 use std::os::windows::process::CommandExt;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -19,6 +19,211 @@ use setup::ToolchainStatus;
 #[tauri::command]
 fn select_directory() -> Option<String> {
     rfd::FileDialog::new().pick_folder().map(|p| p.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+fn select_file() -> Option<String> {
+    rfd::FileDialog::new()
+        .add_filter("ZIP Archives", &["zip"])
+        .pick_file()
+        .map(|p| p.to_string_lossy().to_string())
+}
+
+pub fn flatten_cmdline_tools(androflit: &Path) {
+    let latest_dir = androflit.join("sdk").join("cmdline-tools").join("latest");
+    let nested_dir = latest_dir.join("cmdline-tools");
+    if nested_dir.exists() {
+        if let Ok(entries) = fs::read_dir(&nested_dir) {
+            for entry in entries.flatten() {
+                let src = entry.path();
+                let dest = latest_dir.join(entry.file_name());
+                if dest.exists() {
+                    let _ = fs::remove_dir_all(&dest).or_else(|_| fs::remove_file(&dest));
+                }
+                let _ = fs::rename(&src, &dest);
+            }
+        }
+        let _ = fs::remove_dir_all(&nested_dir);
+    }
+}
+
+fn find_file_in_dir(dir: &Path, filename: &str) -> Option<PathBuf> {
+    if dir.is_dir() {
+        if let Ok(entries) = fs::read_dir(dir) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    if let Some(found) = find_file_in_dir(&path, filename) {
+                        return Some(found);
+                    }
+                } else if path.file_name().and_then(|n| n.to_str()) == Some(filename) {
+                    return Some(path);
+                }
+            }
+        }
+    }
+    None
+}
+
+#[tauri::command]
+async fn import_tool_from_path(tool_type: String, file_path: String, app: AppHandle) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let source_path = PathBuf::from(&file_path);
+        if !source_path.exists() {
+            return Err("Selected file or directory does not exist".to_string());
+        }
+
+        let androflit = scanner::get_androflit_dir();
+        fs::create_dir_all(&androflit).map_err(|e| e.to_string())?;
+
+        let is_zip = source_path.is_file() && source_path.extension().map(|ext| ext == "zip").unwrap_or(false);
+
+        if tool_type == "jdk" {
+            let _ = app.emit("download-progress", downloader::ProgressPayload {
+                step: "JDK".to_string(), progress: 10.0, status: "Importing Java Development Kit (JDK)...".to_string(),
+            });
+            let jdk_dest = androflit.clone();
+            if is_zip {
+                downloader::unzip_file(&source_path, &jdk_dest, &app, "JDK")?;
+            } else {
+                let dest = androflit.join("jdk-imported");
+                if dest.exists() {
+                    let _ = fs::remove_dir_all(&dest);
+                }
+                copy_dir_all(&source_path, &dest).map_err(|e| format!("Failed to copy JDK: {}", e))?;
+            }
+            
+            // Re-find JDK home
+            let jdk_home = fs::read_dir(&androflit).ok().and_then(|entries| {
+                entries.flatten().find_map(|e| {
+                    let p = e.path();
+                    if p.is_dir() && p.join("bin").join("java.exe").exists() {
+                        Some(p)
+                    } else {
+                        None
+                    }
+                })
+            });
+            if let Some(ref jdk_p) = jdk_home {
+                setup_env_paths(&app, Some(jdk_p), Some(&androflit.join("sdk")));
+                let _ = app.emit("package-complete", serde_json::json!({"package": "jdk"}));
+                Ok("JDK imported successfully!".to_string())
+            } else {
+                Err("The imported directory does not contain a valid JDK (missing bin\\java.exe).".to_string())
+            }
+        } else if tool_type == "sdk_tools" {
+            let _ = app.emit("download-progress", downloader::ProgressPayload {
+                step: "SDK_Tools".to_string(), progress: 10.0, status: "Importing Android SDK Command-line Tools...".to_string(),
+            });
+            let sdk_cmdline_dir = androflit.join("sdk").join("cmdline-tools").join("latest");
+            if sdk_cmdline_dir.exists() {
+                let _ = fs::remove_dir_all(&sdk_cmdline_dir);
+            }
+            let _ = fs::create_dir_all(&sdk_cmdline_dir);
+            if is_zip {
+                downloader::unzip_file(&source_path, &sdk_cmdline_dir, &app, "SDK_Tools")?;
+            } else {
+                copy_dir_all(&source_path, &sdk_cmdline_dir).map_err(|e| format!("Failed to copy SDK Tools: {}", e))?;
+            }
+            
+            flatten_cmdline_tools(&androflit);
+
+            let sdk_manager_bat = sdk_cmdline_dir.join("bin").join("sdkmanager.bat");
+            if sdk_manager_bat.exists() {
+                setup_env_paths(&app, None, Some(&androflit.join("sdk")));
+                let _ = app.emit("package-complete", serde_json::json!({"package": "sdk_tools"}));
+                Ok("SDK Command-line Tools imported successfully!".to_string())
+            } else {
+                Err("The imported directory does not contain a valid sdkmanager.bat.".to_string())
+            }
+        } else if tool_type == "sdk_platform" {
+            let _ = app.emit("download-progress", downloader::ProgressPayload {
+                step: "SDK_Platform".to_string(), progress: 10.0, status: "Importing SDK Platform...".to_string(),
+            });
+            let sdk_home = androflit.join("sdk");
+            let platforms_dir = sdk_home.join("platforms");
+            let _ = fs::create_dir_all(&platforms_dir);
+
+            if is_zip {
+                downloader::unzip_file(&source_path, &platforms_dir, &app, "SDK_Platform")?;
+            } else {
+                let folder_name = source_path.file_name().unwrap_or_default();
+                let dest = platforms_dir.join(folder_name);
+                if dest.exists() {
+                    let _ = fs::remove_dir_all(&dest);
+                }
+                copy_dir_all(&source_path, &dest).map_err(|e| format!("Failed to copy Platform: {}", e))?;
+            }
+
+            setup_env_paths(&app, None, Some(&sdk_home));
+            let _ = app.emit("package-complete", serde_json::json!({"package": "sdk_platform"}));
+            Ok("Android SDK Platform imported successfully!".to_string())
+        } else if tool_type == "adb" {
+            let _ = app.emit("download-progress", downloader::ProgressPayload {
+                step: "ADB".to_string(), progress: 10.0, status: "Importing ADB (Platform Tools)...".to_string(),
+            });
+            let sdk_home = androflit.join("sdk");
+            let adb_dest = sdk_home.join("platform-tools");
+            if is_zip {
+                downloader::unzip_file(&source_path, &sdk_home, &app, "ADB")?;
+            } else {
+                if adb_dest.exists() {
+                    let _ = fs::remove_dir_all(&adb_dest);
+                }
+                copy_dir_all(&source_path, &adb_dest).map_err(|e| format!("Failed to copy Platform Tools: {}", e))?;
+            }
+
+            if adb_dest.join("adb.exe").exists() {
+                setup_env_paths(&app, None, Some(&sdk_home));
+                let _ = app.emit("package-complete", serde_json::json!({"package": "adb"}));
+                Ok("ADB Platform Tools imported successfully!".to_string())
+            } else {
+                Err("The imported directory does not contain a valid adb.exe.".to_string())
+            }
+        } else if tool_type == "scrcpy" {
+            let _ = app.emit("download-progress", downloader::ProgressPayload {
+                step: "scrcpy".to_string(), progress: 10.0, status: "Importing scrcpy...".to_string(),
+            });
+            let scrcpy_dest = androflit.join("resources").join("scrcpy");
+            if is_zip {
+                let temp_extract = androflit.join("resources").join("scrcpy-temp");
+                if temp_extract.exists() {
+                    let _ = fs::remove_dir_all(&temp_extract);
+                }
+                downloader::unzip_file(&source_path, &temp_extract, &app, "scrcpy")?;
+                
+                let scrcpy_exe_path = find_file_in_dir(&temp_extract, "scrcpy.exe");
+                if let Some(exe_path) = scrcpy_exe_path {
+                    let exe_dir = exe_path.parent().unwrap();
+                    if scrcpy_dest.exists() {
+                        let _ = fs::remove_dir_all(&scrcpy_dest);
+                    }
+                    copy_dir_all(exe_dir, &scrcpy_dest).map_err(|e| format!("Failed to copy scrcpy: {}", e))?;
+                } else {
+                    let _ = fs::remove_dir_all(&temp_extract);
+                    return Err("Could not find scrcpy.exe inside the zip file.".to_string());
+                }
+                let _ = fs::remove_dir_all(&temp_extract);
+            } else {
+                if scrcpy_dest.exists() {
+                    let _ = fs::remove_dir_all(&scrcpy_dest);
+                }
+                copy_dir_all(&source_path, &scrcpy_dest).map_err(|e| format!("Failed to copy scrcpy: {}", e))?;
+            }
+
+            if scrcpy_dest.join("scrcpy.exe").exists() {
+                setup_env_paths(&app, None, Some(&androflit.join("sdk")));
+                let _ = app.emit("package-complete", serde_json::json!({"package": "scrcpy"}));
+                Ok("scrcpy imported successfully!".to_string())
+            } else {
+                Err("The imported directory does not contain a valid scrcpy.exe.".to_string())
+            }
+        } else {
+            Err("Unknown tool type".to_string())
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -72,6 +277,20 @@ fn open_cache_folder() -> Result<String, String> {
 
 #[tauri::command]
 fn start_adb_server(app: AppHandle) -> Result<String, String> {
+    // Priority 1: Check C:\AndroFlit\sdk\platform-tools\adb.exe
+    #[cfg(target_os = "windows")]
+    {
+        let androflit_adb = PathBuf::from("C:\\AndroFlit\\sdk\\platform-tools\\adb.exe");
+        if androflit_adb.exists() {
+            let _ = std::process::Command::new(&androflit_adb)
+                .arg("start-server")
+                .creation_flags(CREATE_NO_WINDOW)
+                .spawn();
+            return Ok("Started".to_string());
+        }
+    }
+
+    // Priority 2: Check bundled resource dirs
     let mut exe_dir = None;
     if let Ok(exe) = std::env::current_exe() {
         exe_dir = exe.parent().map(|p| p.to_path_buf());
@@ -93,61 +312,139 @@ fn start_adb_server(app: AppHandle) -> Result<String, String> {
         }
     }
     Ok("Started".to_string())
-}
-
-#[tauri::command]
+}#[tauri::command]
 async fn fix_bundled_tools(app: AppHandle) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let resource_dir = match app.path().resource_dir() {
-            Ok(dir) => dir,
-            Err(_) => return Err("Failed to get resource directory".to_string()),
-        };
-        fs::create_dir_all(&resource_dir).map_err(|e| e.to_string())?;
+        let androflit = scanner::get_androflit_dir(); // C:\AndroFlit on Windows
+        fs::create_dir_all(&androflit).map_err(|e| e.to_string())?;
 
-        let (adb_h, _, _, scrcpy_h, _) = scanner::check_tool_health(&app);
+        let adb_dest = androflit.join("sdk").join("platform-tools");
+        let scrcpy_dest = androflit.join("resources").join("scrcpy");
 
-        if !adb_h {
-            let zip_url = "https://dl.google.com/android/repository/platform-tools-latest-windows.zip";
-            let zip_dest = resource_dir.join("platform_tools.zip");
-            let extract_dest = resource_dir.clone();
+        // 1. Copy or download platform-tools (ADB)
+        if !adb_dest.join("adb.exe").exists() {
+            let mut copied = false;
+            // Try to find it in the bundled resources first
+            if let Ok(res_dir) = app.path().resource_dir() {
+                let pt_sources = vec![
+                    res_dir.join("platform-tools"),
+                    res_dir.join("resources").join("platform-tools"),
+                ];
+                for src in pt_sources {
+                    if src.join("adb.exe").exists() {
+                        let _ = app.emit("download-progress", downloader::ProgressPayload {
+                            step: "ADB".to_string(), progress: 40.0, status: "Copying bundled ADB platform-tools to C:\\AndroFlit...".to_string(),
+                        });
+                        if copy_dir_all(&src, &adb_dest).is_ok() {
+                            copied = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            if !copied {
+                // Download from internet
+                let zip_url = "https://dl.google.com/android/repository/platform-tools-latest-windows.zip";
+                let download_dir = androflit.join("resources").join("downloads");
+                let _ = fs::create_dir_all(&download_dir);
+                let zip_dest = download_dir.join("platform_tools.zip");
+                let extract_dest = androflit.join("sdk");
 
-            let _ = app.emit("download-progress", downloader::ProgressPayload {
-                step: "ADB".to_string(), progress: 10.0, status: "Downloading ADB platform tools into resources...".to_string(),
-            });
-            downloader::download_file(zip_url, &zip_dest, &app, "ADB")?;
-            
-            let _ = app.emit("download-progress", downloader::ProgressPayload {
-                step: "ADB".to_string(), progress: 80.0, status: "Extracting ADB...".to_string(),
-            });
-            downloader::unzip_file(&zip_dest, &extract_dest, &app, "ADB")?;
-            let _ = fs::remove_file(&zip_dest);
+                let _ = app.emit("download-progress", downloader::ProgressPayload {
+                    step: "ADB".to_string(), progress: 10.0, status: "Downloading ADB platform tools...".to_string(),
+                });
+                if let Err(e) = downloader::download_file(zip_url, &zip_dest, &app, "ADB") {
+                    let _ = fs::remove_file(&zip_dest);
+                    return Err(format!("NETWORK_ERROR: ADB download failed: {}", e));
+                }
+                
+                let _ = app.emit("download-progress", downloader::ProgressPayload {
+                    step: "ADB".to_string(), progress: 80.0, status: "Extracting ADB to C:\\AndroFlit\\sdk...".to_string(),
+                });
+                if let Err(e) = downloader::unzip_file(&zip_dest, &extract_dest, &app, "ADB") {
+                    let _ = fs::remove_file(&zip_dest);
+                    return Err(format!("ADB extraction failed: {}", e));
+                }
+                let _ = fs::remove_file(&zip_dest);
+            }
         }
 
-        if !scrcpy_h {
-            let zip_url = "https://github.com/Genymobile/scrcpy/releases/download/v2.4/scrcpy-win64-v2.4.zip";
-            let zip_dest = resource_dir.join("scrcpy.zip");
-            let extract_dest = resource_dir.join("scrcpy");
+        // 2. Copy or download scrcpy
+        if !scrcpy_dest.join("scrcpy.exe").exists() {
+            let mut copied = false;
+            // Try to find it in bundled resources first
+            if let Ok(res_dir) = app.path().resource_dir() {
+                let sc_sources = vec![
+                    res_dir.join("scrcpy"),
+                    res_dir.join("resources").join("scrcpy"),
+                ];
+                for src in sc_sources {
+                    if src.join("scrcpy.exe").exists() {
+                        let _ = app.emit("download-progress", downloader::ProgressPayload {
+                            step: "scrcpy".to_string(), progress: 40.0, status: "Copying bundled scrcpy to C:\\AndroFlit...".to_string(),
+                        });
+                        if copy_dir_all(&src, &scrcpy_dest).is_ok() {
+                            copied = true;
+                            break;
+                        }
+                    }
+                }
+            }
 
-            let _ = app.emit("download-progress", downloader::ProgressPayload {
-                step: "scrcpy".to_string(), progress: 10.0, status: "Downloading scrcpy into resources...".to_string(),
-            });
-            downloader::download_file(zip_url, &zip_dest, &app, "scrcpy")?;
+            if !copied {
+                // Download from internet
+                let zip_url = "https://github.com/Genymobile/scrcpy/releases/download/v2.4/scrcpy-win64-v2.4.zip";
+                let download_dir = androflit.join("resources").join("downloads");
+                let _ = fs::create_dir_all(&download_dir);
+                let zip_dest = download_dir.join("scrcpy.zip");
+                let extract_dest = androflit.join("resources");
 
-            let _ = app.emit("download-progress", downloader::ProgressPayload {
-                step: "scrcpy".to_string(), progress: 80.0, status: "Extracting scrcpy...".to_string(),
-            });
-            downloader::unzip_file(&zip_dest, &extract_dest, &app, "scrcpy")?;
-            let _ = fs::remove_file(&zip_dest);
+                let _ = app.emit("download-progress", downloader::ProgressPayload {
+                    step: "scrcpy".to_string(), progress: 10.0, status: "Downloading scrcpy screen mirror binary...".to_string(),
+                });
+                if let Err(e) = downloader::download_file(zip_url, &zip_dest, &app, "scrcpy") {
+                    let _ = fs::remove_file(&zip_dest);
+                    return Err(format!("NETWORK_ERROR: scrcpy download failed: {}", e));
+                }
+
+                let _ = app.emit("download-progress", downloader::ProgressPayload {
+                    step: "scrcpy".to_string(), progress: 80.0, status: "Extracting scrcpy to C:\\AndroFlit...".to_string(),
+                });
+                if let Err(e) = downloader::unzip_file(&zip_dest, &extract_dest, &app, "scrcpy") {
+                    let _ = fs::remove_file(&zip_dest);
+                    return Err(format!("scrcpy extraction failed: {}", e));
+                }
+                let _ = fs::remove_file(&zip_dest);
+
+                let temp_dir = extract_dest.join("scrcpy-win64-v2.4");
+                if temp_dir.exists() && !scrcpy_dest.exists() {
+                    let _ = fs::rename(&temp_dir, &scrcpy_dest);
+                }
+            }
         }
 
-        setup_env_paths(&app, None, None);
+        // Run environment path setup
+        let jdk_home: Option<PathBuf> = fs::read_dir(&androflit).ok().and_then(|entries| {
+            entries.flatten().find_map(|e| {
+                let p = e.path();
+                if p.is_dir() && p.join("bin").join("java.exe").exists() {
+                    Some(p)
+                } else {
+                    None
+                }
+            })
+        });
+        let java_home = jdk_home.unwrap_or_else(|| androflit.join("jdk-17.0.2"));
+        let sdk_home = androflit.join("sdk");
+
+        setup_env_paths(&app, Some(&java_home), Some(&sdk_home));
+        
         let _ = app.emit("download-progress", downloader::ProgressPayload {
-            step: "Fix_Complete".to_string(), progress: 100.0, status: "Bundled tools successfully downloaded and configured in PATH!".to_string(),
+            step: "Fix_Complete".to_string(), progress: 100.0, status: "All tools successfully installed and configured in C:\\AndroFlit!".to_string(),
         });
         Ok("Bundled tools fixed".to_string())
     }).await.map_err(|e| e.to_string())?
 }
-
 #[tauri::command]
 async fn fix_project(path: String, app: AppHandle) -> Result<String, String> {
     CANCEL_FIX.store(false, Ordering::Relaxed);
@@ -157,7 +454,7 @@ async fn fix_project(path: String, app: AppHandle) -> Result<String, String> {
 
         let health = scanner::scan_dir(&path, &app);
 
-        // Helper: find the actual jdk folder in .androflit (e.g. jdk-17.0.2)
+        // Helper: find the actual jdk folder in AndroFlit cache (e.g. jdk-17.0.2)
         let jdk_home: Option<PathBuf> = fs::read_dir(&androflit).ok().and_then(|entries| {
             entries.flatten().find_map(|e| {
                 let p = e.path();
@@ -171,7 +468,9 @@ async fn fix_project(path: String, app: AppHandle) -> Result<String, String> {
 
         if !health.jdk_healthy && jdk_home.is_none() {
             let zip_url = "https://download.java.net/java/GA/jdk17.0.2/dfd4a8d0985749f896bed50d7138ee7f/8/GPL/openjdk-17.0.2_windows-x64_bin.zip";
-            let dest = androflit.join("openjdk.zip");
+            let download_dir = androflit.join("resources").join("downloads");
+            let _ = fs::create_dir_all(&download_dir);
+            let dest = download_dir.join("openjdk.zip");
 
             // Skip download if zip already on disk (resume after lost connection)
             if dest.exists() && dest.metadata().map(|m| m.len()).unwrap_or(0) > 1_000_000 {
@@ -182,15 +481,19 @@ async fn fix_project(path: String, app: AppHandle) -> Result<String, String> {
                 let _ = app.emit("download-progress", downloader::ProgressPayload {
                     step: "JDK".to_string(), progress: 5.0, status: "Downloading OpenJDK 17 (~180MB)...".to_string(),
                 });
-                downloader::download_file(zip_url, &dest, &app, "JDK")
-                    .map_err(|e| format!("NETWORK_ERROR: JDK download failed: {}", e))?;
+                if let Err(e) = downloader::download_file(zip_url, &dest, &app, "JDK") {
+                    let _ = fs::remove_file(&dest);
+                    return Err(format!("NETWORK_ERROR: JDK download failed: {}", e));
+                }
             }
 
             let _ = app.emit("download-progress", downloader::ProgressPayload {
                 step: "JDK".to_string(), progress: 80.0, status: "Extracting OpenJDK...".to_string(),
             });
-            downloader::unzip_file(&dest, &androflit, &app, "JDK")
-                .map_err(|e| format!("JDK extraction failed: {}", e))?;
+            if let Err(e) = downloader::unzip_file(&dest, &androflit, &app, "JDK") {
+                let _ = fs::remove_file(&dest);
+                return Err(format!("JDK extraction failed: {}", e));
+            }
             let _ = fs::remove_file(&dest);
 
             let _ = app.emit("package-complete", serde_json::json!({"package": "jdk"}));
@@ -239,7 +542,9 @@ async fn fix_project(path: String, app: AppHandle) -> Result<String, String> {
 
         if !sdk_bin_exists && !sys_sdkmanager_exists {
             let zip_url = "https://dl.google.com/android/repository/commandlinetools-win-10406996_latest.zip";
-            let dest = androflit.join("sdk_tools.zip");
+            let download_dir = androflit.join("resources").join("downloads");
+            let _ = fs::create_dir_all(&download_dir);
+            let dest = download_dir.join("sdk_tools.zip");
 
             if dest.exists() && dest.metadata().map(|m| m.len()).unwrap_or(0) > 100_000 {
                 let _ = app.emit("download-progress", downloader::ProgressPayload {
@@ -249,8 +554,10 @@ async fn fix_project(path: String, app: AppHandle) -> Result<String, String> {
                 let _ = app.emit("download-progress", downloader::ProgressPayload {
                     step: "SDK_Tools".to_string(), progress: 5.0, status: "Downloading Android SDK Command-line Tools...".to_string(),
                 });
-                downloader::download_file(zip_url, &dest, &app, "SDK_Tools")
-                    .map_err(|e| format!("NETWORK_ERROR: SDK Tools download failed: {}", e))?;
+                if let Err(e) = downloader::download_file(zip_url, &dest, &app, "SDK_Tools") {
+                    let _ = fs::remove_file(&dest);
+                    return Err(format!("NETWORK_ERROR: SDK Tools download failed: {}", e));
+                }
             }
 
             let extract_dest = sdk_cmdline_dir.clone();
@@ -258,14 +565,20 @@ async fn fix_project(path: String, app: AppHandle) -> Result<String, String> {
             let _ = app.emit("download-progress", downloader::ProgressPayload {
                 step: "SDK_Tools".to_string(), progress: 80.0, status: "Extracting SDK Tools...".to_string(),
             });
-            downloader::unzip_file(&dest, &extract_dest, &app, "SDK_Tools")
-                .map_err(|e| format!("SDK Tools extraction failed: {}", e))?;
+            if let Err(e) = downloader::unzip_file(&dest, &extract_dest, &app, "SDK_Tools") {
+                let _ = fs::remove_file(&dest);
+                return Err(format!("SDK Tools extraction failed: {}", e));
+            }
             let _ = fs::remove_file(&dest);
+
+            flatten_cmdline_tools(&androflit);
 
             let _ = app.emit("package-complete", serde_json::json!({"package": "sdk_tools"}));
         } else {
             let _ = app.emit("package-complete", serde_json::json!({"package": "sdk_tools"}));
         }
+
+        flatten_cmdline_tools(&androflit);
 
         let mut sdk_manager_bat = androflit.join("sdk").join("cmdline-tools").join("latest").join("cmdline-tools").join("bin").join("sdkmanager.bat");
         if !sdk_manager_bat.exists() {
@@ -312,10 +625,11 @@ async fn fix_project(path: String, app: AppHandle) -> Result<String, String> {
 
         let compile_sdk = health.compile_sdk.unwrap_or(34);
         let java_home = jdk_home.unwrap_or_else(|| androflit.join("jdk-17.0.2"));
+        let sdk_home = androflit.join("sdk");
 
         if sdk_manager_bat.exists() {
             if !java_home.as_os_str().is_empty() {
-                let sdk_home = if sdk_manager_bat.starts_with(&androflit) {
+                let sdk_root_path = if sdk_manager_bat.starts_with(&androflit) {
                     androflit.join("sdk")
                 } else {
                     PathBuf::from(std::env::var("ANDROID_HOME").unwrap_or_else(|_| androflit.join("sdk").to_string_lossy().to_string()))
@@ -327,10 +641,10 @@ async fn fix_project(path: String, app: AppHandle) -> Result<String, String> {
 
                 // Auto-accept licenses
                 let mut lic_cmd = std::process::Command::new(&sdk_manager_bat);
-                lic_cmd.arg(format!("--sdk_root={}", sdk_home.to_string_lossy()))
+                lic_cmd.arg(format!("--sdk_root={}", sdk_root_path.to_string_lossy()))
                    .arg("--licenses")
                    .env("JAVA_HOME", &java_home)
-                   .env("ANDROID_HOME", &sdk_home)
+                   .env("ANDROID_HOME", &sdk_root_path)
                    .creation_flags(CREATE_NO_WINDOW)
                    .stdin(std::process::Stdio::piped())
                    .stdout(std::process::Stdio::null())
@@ -351,14 +665,13 @@ async fn fix_project(path: String, app: AppHandle) -> Result<String, String> {
                 });
 
                 let mut cmd = std::process::Command::new(&sdk_manager_bat);
-                cmd.arg(format!("--sdk_root={}", sdk_home.to_string_lossy()))
+                cmd.arg(format!("--sdk_root={}", sdk_root_path.to_string_lossy()))
                    .arg(format!("platforms;android-{}", compile_sdk))
-                   .arg(format!("build-tools;{}.0.0", compile_sdk))
                    .env("JAVA_HOME", &java_home)
-                   .env("ANDROID_HOME", &sdk_home)
+                   .env("ANDROID_HOME", &sdk_root_path)
                    .creation_flags(CREATE_NO_WINDOW)
                    .stdout(std::process::Stdio::piped())
-                   .stderr(std::process::Stdio::piped());
+                   .stderr(std::process::Stdio::null()); // Avoid deadlock!
 
                 if let Ok(mut child) = cmd.spawn() {
                     if let Some(stdout) = child.stdout.take() {
@@ -381,16 +694,28 @@ async fn fix_project(path: String, app: AppHandle) -> Result<String, String> {
                 }
                 
                 // Verify platform directory actually exists
-                let platform_dir = sdk_home.join("platforms").join(format!("android-{}", compile_sdk));
+                let platform_dir = sdk_root_path.join("platforms").join(format!("android-{}", compile_sdk));
                 if !platform_dir.exists() {
                     return Err(format!("Failed to install SDK Platform android-{}. Please check your internet connection.", compile_sdk));
                 }
 
-                // Register paths globally!
+                // Try to install build-tools in a separate non-blocking command
                 let _ = app.emit("download-progress", downloader::ProgressPayload {
-                    step: "ENV_Paths".to_string(), progress: 95.0, status: "Configuring global environment variables permanently...".to_string(),
+                    step: "SDK_Platform".to_string(), progress: 85.0, status: format!("Installing Build-Tools {}.0.0...", compile_sdk),
                 });
-                setup_env_paths(&app, Some(&java_home), Some(&sdk_home));
+
+                let mut cmd_bt = std::process::Command::new(&sdk_manager_bat);
+                cmd_bt.arg(format!("--sdk_root={}", sdk_root_path.to_string_lossy()))
+                   .arg(format!("build-tools;{}.0.0", compile_sdk))
+                   .env("JAVA_HOME", &java_home)
+                   .env("ANDROID_HOME", &sdk_root_path)
+                   .creation_flags(CREATE_NO_WINDOW)
+                   .stdout(std::process::Stdio::null())
+                   .stderr(std::process::Stdio::null());
+                
+                if let Ok(mut child_bt) = cmd_bt.spawn() {
+                    let _ = child_bt.wait();
+                }
 
                 let _ = app.emit("package-complete", serde_json::json!({"package": "sdk_platform"}));
             } else {
@@ -399,6 +724,16 @@ async fn fix_project(path: String, app: AppHandle) -> Result<String, String> {
         } else {
             return Err("Android sdkmanager tool could not be found or downloaded. Please try again.".to_string());
         }
+
+        // Register paths globally!
+        let _ = app.emit("download-progress", downloader::ProgressPayload {
+            step: "ENV_Paths".to_string(), progress: 95.0, status: "Configuring global environment variables permanently...".to_string(),
+        });
+        setup_env_paths(&app, Some(&java_home), Some(&sdk_home));
+
+        let _ = app.emit("download-progress", downloader::ProgressPayload {
+            step: "ENV_Paths".to_string(), progress: 100.0, status: "Environment variables successfully updated! Please RESTART your editor (VS Code, Android Studio, etc.) or terminal for the changes to take effect!".to_string(),
+        });
 
         Ok("Project is now completely healthy and configured.".to_string())
     }).await.map_err(|e| e.to_string())?
@@ -425,7 +760,7 @@ fn sync_environment_paths(app: AppHandle) -> Result<String, String> {
     Ok("Environment variables successfully synchronized!".to_string())
 }
 
-fn setup_env_paths(app: &tauri::AppHandle, jdk_path: Option<&std::path::Path>, sdk_path: Option<&std::path::Path>) {
+fn setup_env_paths(_app: &tauri::AppHandle, jdk_path: Option<&std::path::Path>, sdk_path: Option<&std::path::Path>) {
     let mut paths_to_add = Vec::new();
 
     let clean_path = |p: std::path::PathBuf| {
@@ -437,30 +772,47 @@ fn setup_env_paths(app: &tauri::AppHandle, jdk_path: Option<&std::path::Path>, s
     };
 
     // 1. Add bundled tools to PATH
+    #[cfg(not(target_os = "windows"))]
     let mut exe_dir = None;
+    #[cfg(not(target_os = "windows"))]
     if let Ok(exe) = std::env::current_exe() {
         exe_dir = exe.parent().map(|p| p.to_path_buf());
     }
 
-    if let Ok(res_dir) = app.path().resource_dir() {
-        let pt1 = res_dir.join("platform-tools");
-        let pt2 = res_dir.join("resources").join("platform-tools");
-        let pt3 = exe_dir.as_ref().map(|d| d.join("platform-tools")).unwrap_or_default();
-        let pt4 = exe_dir.as_ref().map(|d| d.join("resources").join("platform-tools")).unwrap_or_default();
-        
-        let adb_dir = if pt1.exists() { pt1 } else if pt2.exists() { pt2 } else if pt3.exists() { pt3 } else { pt4 };
-        if adb_dir.exists() {
-            paths_to_add.push(clean_path(adb_dir));
+    #[cfg(target_os = "windows")]
+    {
+        let pt_windows = clean_path(std::path::PathBuf::from("C:\\AndroFlit\\sdk\\platform-tools"));
+        let sc_windows = clean_path(std::path::PathBuf::from("C:\\AndroFlit\\resources\\scrcpy"));
+        if pt_windows.exists() {
+            paths_to_add.push(pt_windows);
         }
+        if sc_windows.exists() {
+            paths_to_add.push(sc_windows);
+        }
+    }
 
-        let sc1 = res_dir.join("scrcpy");
-        let sc2 = res_dir.join("resources").join("scrcpy");
-        let sc3 = exe_dir.as_ref().map(|d| d.join("scrcpy")).unwrap_or_default();
-        let sc4 = exe_dir.as_ref().map(|d| d.join("resources").join("scrcpy")).unwrap_or_default();
+    #[cfg(not(target_os = "windows"))]
+    {
+        if let Ok(res_dir) = _app.path().resource_dir() {
+            let pt1 = res_dir.join("platform-tools");
+            let pt2 = res_dir.join("resources").join("platform-tools");
+            let pt3 = exe_dir.as_ref().map(|d| d.join("platform-tools")).unwrap_or_default();
+            let pt4 = exe_dir.as_ref().map(|d| d.join("resources").join("platform-tools")).unwrap_or_default();
+            
+            let adb_dir = if pt1.exists() { pt1 } else if pt2.exists() { pt2 } else if pt3.exists() { pt3 } else { pt4 };
+            if adb_dir.exists() {
+                paths_to_add.push(clean_path(adb_dir));
+            }
 
-        let scrcpy_dir = if sc1.exists() { sc1 } else if sc2.exists() { sc2 } else if sc3.exists() { sc3 } else { sc4 };
-        if scrcpy_dir.exists() {
-            paths_to_add.push(clean_path(scrcpy_dir));
+            let sc1 = res_dir.join("scrcpy");
+            let sc2 = res_dir.join("resources").join("scrcpy");
+            let sc3 = exe_dir.as_ref().map(|d| d.join("scrcpy")).unwrap_or_default();
+            let sc4 = exe_dir.as_ref().map(|d| d.join("resources").join("scrcpy")).unwrap_or_default();
+
+            let scrcpy_dir = if sc1.exists() { sc1 } else if sc2.exists() { sc2 } else if sc3.exists() { sc3 } else { sc4 };
+            if scrcpy_dir.exists() {
+                paths_to_add.push(clean_path(scrcpy_dir));
+            }
         }
     }
 
@@ -468,8 +820,13 @@ fn setup_env_paths(app: &tauri::AppHandle, jdk_path: Option<&std::path::Path>, s
     if let Some(jdk) = jdk_path {
         if jdk.exists() {
             let clean_jdk = clean_path(jdk.to_path_buf());
-            let _ = std::process::Command::new("setx")
-                .args(&["JAVA_HOME", &clean_jdk.to_string_lossy()])
+            std::env::set_var("JAVA_HOME", &clean_jdk);
+            // Write as REG_EXPAND_SZ so child processes (flutter, sdkmanager.bat) inherit it properly
+            let _ = std::process::Command::new("powershell")
+                .args(&["-NoProfile", "-Command",
+                    &format!("[Environment]::SetEnvironmentVariable('JAVA_HOME', '{}', 'User')",
+                        clean_jdk.to_string_lossy().replace("'", "''"))
+                ])
                 .creation_flags(0x08000000)
                 .output();
             
@@ -484,11 +841,15 @@ fn setup_env_paths(app: &tauri::AppHandle, jdk_path: Option<&std::path::Path>, s
     if let Some(sdk) = sdk_path {
         if sdk.exists() {
             let clean_sdk = clean_path(sdk.to_path_buf());
-            let _ = std::process::Command::new("setx")
-                .args(&["ANDROID_HOME", &clean_sdk.to_string_lossy()])
+            std::env::set_var("ANDROID_HOME", &clean_sdk);
+            // Write as REG_EXPAND_SZ so child processes (flutter, sdkmanager.bat) inherit it properly
+            let _ = std::process::Command::new("powershell")
+                .args(&["-NoProfile", "-Command",
+                    &format!("[Environment]::SetEnvironmentVariable('ANDROID_HOME', '{}', 'User')",
+                        clean_sdk.to_string_lossy().replace("'", "''"))
+                ])
                 .creation_flags(0x08000000)
                 .output();
-
             let pt_dir = clean_sdk.join("platform-tools");
             if pt_dir.exists() {
                 paths_to_add.push(pt_dir);
@@ -501,6 +862,21 @@ fn setup_env_paths(app: &tauri::AppHandle, jdk_path: Option<&std::path::Path>, s
             let cmd_dir_nested = clean_sdk.join("cmdline-tools").join("latest").join("cmdline-tools").join("bin");
             if cmd_dir_nested.exists() {
                 paths_to_add.push(cmd_dir_nested);
+            }
+        }
+    }
+
+    // Update current process PATH
+    if !paths_to_add.is_empty() {
+        if let Ok(current_path) = std::env::var("PATH") {
+            let mut current_paths: Vec<PathBuf> = std::env::split_paths(&current_path).collect();
+            for p in &paths_to_add {
+                if !current_paths.contains(p) {
+                    current_paths.push(p.clone());
+                }
+            }
+            if let Ok(new_path) = std::env::join_paths(current_paths) {
+                std::env::set_var("PATH", new_path);
             }
         }
     }
@@ -548,6 +924,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             select_directory,
+            select_file,
             scan_project,
             get_connected_devices,
             start_mirroring,
@@ -559,7 +936,8 @@ pub fn run() {
             fix_bundled_tools,
             open_cache_folder,
             start_adb_server,
-            sync_environment_paths
+            sync_environment_paths,
+            import_tool_from_path
         ])
         .setup(|app| {
             let app_handle = app.handle().clone();
@@ -567,11 +945,33 @@ pub fn run() {
             log_message(&format!("App started. Current dir: {}", path.display()));
             
             tauri::async_runtime::spawn(async move {
-                // Auto-start ADB server on startup
+                // Auto-install platform-tools & scrcpy on first launch
+                let androflit = scanner::get_androflit_dir();
+                let adb_missing = !androflit.join("sdk").join("platform-tools").join("adb.exe").exists();
+                let scrcpy_missing = !androflit.join("resources").join("scrcpy").join("scrcpy.exe").exists();
+                if adb_missing || scrcpy_missing {
+                    log_message("First launch detected: auto-installing bundled tools...");
+                    let _ = fix_bundled_tools(app_handle.clone()).await;
+                }
+                // Auto-start ADB server after tools are ready
                 let _ = start_adb_server(app_handle.clone());
             });
             Ok(())
         })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+fn copy_dir_all(src: impl AsRef<Path>, dst: impl AsRef<Path>) -> std::io::Result<()> {
+    fs::create_dir_all(&dst)?;
+    for entry in fs::read_dir(src)? {
+        let entry = entry?;
+        let ty = entry.file_type()?;
+        if ty.is_dir() {
+            copy_dir_all(entry.path(), dst.as_ref().join(entry.file_name()))?;
+        } else {
+            fs::copy(entry.path(), dst.as_ref().join(entry.file_name()))?;
+        }
+    }
+    Ok(())
 }

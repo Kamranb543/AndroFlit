@@ -20,13 +20,23 @@ pub struct ProjectHealth {
 }
 
 pub fn get_androflit_dir() -> PathBuf {
-    dirs::home_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join(".androflit")
+    #[cfg(target_os = "windows")]
+    {
+        PathBuf::from("C:\\AndroFlit")
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        dirs::home_dir()
+            .unwrap_or_else(|| PathBuf::from("."))
+            .join(".androflit")
+    }
 }
 
 pub fn check_tool_health(app: &AppHandle) -> (bool, bool, bool, bool, Vec<String>) {
     let androflit = get_androflit_dir();
+    
+    // Automatically flatten command-line tools if nested
+    crate::flatten_cmdline_tools(&androflit);
     
     let mut adb_healthy = false;
     let mut scrcpy_healthy = false;
@@ -58,9 +68,11 @@ pub fn check_tool_health(app: &AppHandle) -> (bool, bool, bool, bool, Vec<String
         scrcpy_paths.push(dir.join("..").join("resources").join("scrcpy").join("scrcpy.exe"));
     }
 
-    // 3. Check ~/.androflit/ local cache folders as ultimate fallback
+    // 3. Check C:\AndroFlit local cache folders as ultimate fallback
+    adb_paths.push(androflit.join("sdk").join("platform-tools").join("adb.exe"));
     adb_paths.push(androflit.join("platform-tools").join("adb.exe"));
     adb_paths.push(androflit.join("scrcpy").join("adb.exe"));
+    scrcpy_paths.push(androflit.join("resources").join("scrcpy").join("scrcpy.exe"));
     scrcpy_paths.push(androflit.join("scrcpy").join("scrcpy.exe"));
 
     if adb_paths.iter().any(|p| p.exists()) {

@@ -44,6 +44,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "androflit"
+version = "1.0.0"
+dependencies = [
+ "dirs",
+ "flate2",
+ "reqwest 0.12.28",
+ "rfd",
+ "serde",
+ "serde_json",
+ "tar",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-opener",
+ "zip",
+]
+
+[[package]]
 name = "android_system_properties"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3984,23 +4001,6 @@ dependencies = [
  "webview2-com",
  "window-vibrancy",
  "windows",
-]
-
-[[package]]
-name = "tauri-app"
-version = "0.1.0"
-dependencies = [
- "dirs",
- "flate2",
- "reqwest 0.12.28",
- "rfd",
- "serde",
- "serde_json",
- "tar",
- "tauri",
- "tauri-build",
- "tauri-plugin-opener",
- "zip",
 ]
 
 [[package]]
