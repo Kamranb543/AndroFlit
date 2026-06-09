@@ -1,14 +1,405 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Tauri + React + Typescript</title>
-  </head>
 
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AndroFlit | Lightweight Android Development Environment Manager</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
+    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #0b0f19;
+            scroll-behavior: smooth;
+        }
+
+        .gradient-text {
+            background: linear-gradient(135deg, #38bdf8 0%, #a855f7 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .glow-button {
+            box-shadow: 0 0 20px rgba(56, 189, 248, 0.2);
+            transition: all 0.3s ease;
+        }
+
+        .glow-button:hover {
+            box-shadow: 0 0 30px rgba(56, 189, 248, 0.5);
+        }
+
+        .glass-card {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(12px);
+            border: 1px rgba(255, 255, 255, 0.05) solid;
+        }
+
+        .dropdown-animate {
+            transition: all 0.2s ease-in-out;
+            transform-origin: top;
+        }
+    </style>
+    <link rel="icon" type="image/png" href="assets/logo.png">
+
+</head>
+
+<body class="text-slate-200 overflow-x-hidden">
+
+    <nav class="fixed top-0 left-0 right-0 z-50 glass-card border-b border-slate-800/50 px-6 py-4">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <div
+                    class="w-14 h-14 rounded-xl flex items-center justify-center text-white font-bold text-xl shadow-lg shadow-sky-500/20">
+                    <img src="assets/logo.png" alt="AndroFlit">
+                </div>
+                <span class="text-xl font-extrabold tracking-tight text-white">Andro<span
+                        class="text-sky-400">Flit</span></span>
+            </div>
+            <div class="hidden md:flex space-x-8 text-sm font-medium text-slate-400">
+                <a href="#features" class="hover:text-sky-400 transition">Features</a>
+                <a href="#preview" class="hover:text-sky-400 transition">App Preview</a>
+                <a href="#workflow" class="hover:text-sky-400 transition">Workflow</a>
+                <a href="#creator" class="hover:text-sky-400 transition">Creator</a>
+            </div>
+            <div>
+                <a href="https://github.com/Kamranb543/AndroFlit" target="_blank"
+                    class="flex items-center space-x-2 bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-xl text-sm font-medium transition border border-slate-700">
+                    <i class="fab fa-github text-base"></i>
+                    <span>View on GitHub</span>
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <section class="relative pt-32 pb-20 md:pt-48 md:pb-32 overflow-hidden px-6">
+        <div
+            class="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-sky-500/10 rounded-full blur-[120px] pointer-events-none">
+        </div>
+        <div
+            class="absolute top-1/3 left-1/4 w-[300px] h-[300px] bg-purple-500/10 rounded-full blur-[100px] pointer-events-none">
+        </div>
+
+        <div class="max-w-5xl mx-auto text-center relative z-10">
+            <div data-aos="fade-up" data-aos-duration="800"
+                class="inline-flex items-center space-x-2 bg-sky-500/10 border border-sky-500/30 text-sky-400 px-4 py-1.5 rounded-full text-xs font-semibold uppercase tracking-wider mb-6">
+                <i class="fas fa-rocket"></i> <span>100% Open Source & Lightweight</span>
+            </div>
+            <h1 data-aos="fade-up" data-aos-duration="900" data-aos-delay="100"
+                class="text-4xl md:text-6xl font-extrabold text-white tracking-tight leading-tight max-w-4xl mx-auto">
+                A Minimalist Approach to <br>
+                <span class="gradient-text">Mobile Toolchain Management</span>
+            </h1>
+            <p data-aos="fade-up" data-aos-duration="1000" data-aos-delay="200"
+                class="mt-6 text-lg md:text-xl text-slate-400 max-w-2xl mx-auto leading-relaxed">
+                AndroFlit instantly scans your React Native and Flutter projects, downloads only the missing SDK pieces,
+                and automates toolchain paths. Save your RAM, storage, and battery.
+            </p>
+            <!-- Download Andro Flit -->
+            <div data-aos="fade-up" data-aos-duration="1100" data-aos-delay="300"
+                class="mt-10 flex flex-col sm:flex-row justify-center items-center gap-4 relative">
+
+                <a href="https://github.com/Kamranb543/AndroFlit/releases/download/v1.0.0/AndroFlit_1.0.0_x64-setup.exe"
+                    class="w-full sm:w-auto px-8 py-4 bg-gradient-to-r from-sky-500 to-sky-600 hover:from-sky-400 hover:to-sky-500 text-white font-semibold rounded-xl transition transform hover:-translate-y-0.5 glow-button text-center flex items-center justify-center space-x-3">
+                    <i class="fas fa-download text-lg"></i>
+                    <span>Download Installer (.exe)</span>
+                </a>
+
+                <div class="relative w-full sm:w-auto text-left">
+                    <button onclick="toggleDropdown()" id="dropdownBtn"
+                        class="w-full sm:w-auto px-6 py-4 bg-slate-900/80 hover:bg-slate-800 text-slate-300 font-semibold rounded-xl transition border border-slate-800 text-center flex items-center justify-center space-x-2">
+                        <span>Alternative Formats</span>
+                        <i class="fas fa-chevron-down text-xs transition-transform duration-200 ml-1"
+                            id="dropdownArrow"></i>
+                    </button>
+
+                    <div id="downloadDropdown"
+                        class="hidden absolute right-0 mt-2 w-56 rounded-xl glass-card border border-slate-800 shadow-2xl z-50 overflow-hidden dropdown-animate opacity-0 scale-95">
+                        <a href="https://github.com/Kamranb543/AndroFlit/releases/download/v1.0.0/AndroFlit_1.0.0_x64_en-US.msi"
+                            class="flex items-center space-x-3 px-4 py-3.5 hover:bg-sky-500/10 text-slate-300 hover:text-sky-400 transition text-sm font-medium border-b border-slate-800/60">
+                            <i class="fas fa-box text-sky-400"></i>
+                            <div>
+                                <p class="font-semibold">Download MSI Package</p>
+                                <p class="text-[11px] text-slate-500">For enterprise & silent deployment</p>
+                            </div>
+                        </a>
+                        <a href="https://github.com/Kamranb543/AndroFlit" target="_blank"
+                            class="flex items-center space-x-3 px-4 py-3.5 hover:bg-purple-500/10 text-slate-300 hover:text-purple-400 transition text-sm font-medium">
+                            <i class="fab fa-github text-purple-400"></i>
+                            <div>
+                                <p class="font-semibold">Source Code</p>
+                                <p class="text-[11px] text-slate-500">Clone directly via GitHub</p>
+                            </div>
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <p data-aos="fade-up" data-aos-delay="400" class="text-xs text-slate-600 mt-4 font-mono">Current Version:
+                v1.0.0 (Stable) | Size: ~720MB environment profile</p>
+        </div>
+    </section>
+
+    <section id="preview" class="py-12 px-6 max-w-7xl mx-auto">
+        <div data-aos="fade-up" class="glass-card p-4 rounded-2xl border border-slate-800 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-slate-800/80 pb-4 mb-4 px-2">
+                <div class="flex space-x-2">
+                    <div class="w-3 h-3 rounded-full bg-rose-500/70"></div>
+                    <div class="w-3 h-3 rounded-full bg-amber-500/70"></div>
+                    <div class="w-3 h-3 rounded-full bg-emerald-500/70"></div>
+                </div>
+                <div class="text-xs text-slate-500 font-mono tracking-wide">AndroFlit v1.0.0-desktop</div>
+                <div class="w-12"></div>
+            </div>
+
+            <div class="flex flex-wrap gap-2 mb-6 justify-center md:justify-start">
+                <button onclick="switchTab('dashboard')" id="btn-dashboard"
+                    class="tab-btn px-4 py-2 rounded-lg text-sm font-medium bg-sky-500/20 text-sky-400 border border-sky-500/30 transition">
+                    <i class="fas fa-columns mr-2"></i> Scanned Workspace
+                </button>
+                <button onclick="switchTab('device')" id="btn-device"
+                    class="tab-btn px-4 py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-slate-200 transition">
+                    <i class="fas fa-mobile-alt mr-2"></i> Device Manager
+                </button>
+                <button onclick="switchTab('settings')" id="btn-settings"
+                    class="tab-btn px-4 py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-slate-200 transition">
+                    <i class="fas fa-sliders-h mr-2"></i> Path Settings
+                </button>
+            </div>
+
+            <div
+                class="relative rounded-xl overflow-hidden border border-slate-800 bg-slate-950 flex justify-center items-center">
+                <img id="screenshot-display" src="assets/dashboard-scanned.png" alt="AndroFlit Interface"
+                    class="w-full h-auto object-cover transition duration-300 min-h-[400px]">
+            </div>
+        </div>
+    </section>
+
+    <section id="features" class="py-20 max-w-7xl mx-auto px-6">
+        <div class="text-center max-w-3xl mx-auto mb-16">
+            <h2 data-aos="fade-up" class="text-3xl md:text-4xl font-extrabold text-white tracking-tight">
+                Packed with features. Built for speed.
+            </h2>
+            <p data-aos="fade-up" data-aos-delay="100" class="mt-4 text-slate-400">
+                Stop downloading 15GB+ chunks of bloated IDE code editors just to parse background tools.
+            </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div data-aos="fade-up" data-aos-delay="100"
+                class="glass-card p-8 rounded-2xl border border-slate-800 hover:border-slate-700/60 transition group">
+                <div
+                    class="w-12 h-12 rounded-xl bg-sky-500/10 flex items-center justify-center text-sky-400 mb-6 group-hover:bg-sky-500 group-hover:text-slate-950 transition duration-300">
+                    <i class="fas fa-folder-open text-xl"></i>
+                </div>
+                <h3 class="text-xl font-bold text-white mb-3">Project Requirement Scan</h3>
+                <p class="text-slate-400 text-sm leading-relaxed">
+                    Instantly scans Android Gradle Plugins, target SDKs, and configurations directly from your target
+                    folder roots.
+                </p>
+            </div>
+
+            <div data-aos="fade-up" data-aos-delay="200"
+                class="glass-card p-8 rounded-2xl border border-slate-800 hover:border-slate-700/60 transition group">
+                <div
+                    class="w-12 h-12 rounded-xl bg-amber-500/10 flex items-center justify-center text-amber-400 mb-6 group-hover:bg-amber-500 group-hover:text-slate-950 transition duration-300">
+                    <i class="fas fa-magic text-xl"></i>
+                </div>
+                <h3 class="text-xl font-bold text-white mb-3">One-Click Auto-Fix</h3>
+                <p class="text-slate-400 text-sm leading-relaxed">
+                    Identifies missing toolchains like OpenJDK versions or platform versions, automates downloads, and
+                    builds them sequentially.
+                </p>
+            </div>
+
+            <div data-aos="fade-up" data-aos-delay="300"
+                class="glass-card p-8 rounded-2xl border border-slate-800 hover:border-slate-700/60 transition group">
+                <div
+                    class="w-12 h-12 rounded-xl bg-purple-500/10 flex items-center justify-center text-purple-400 mb-6 group-hover:bg-purple-500 group-hover:text-slate-950 transition duration-300">
+                    <i class="fas fa-desktop text-xl"></i>
+                </div>
+                <h3 class="text-xl font-bold text-white mb-3">Seamless Mirroring</h3>
+                <p class="text-slate-400 text-sm leading-relaxed">
+                    Embedded scrcpy handles physical Android connections over USB instantly. Mirror and execute straight
+                    out of your command terminals.
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <section id="workflow" class="py-20 border-t border-slate-900 bg-slate-950/40 px-6">
+        <div class="max-w-5xl mx-auto">
+            <div class="text-center mb-16">
+                <h2 data-aos="fade-up" class="text-3xl font-extrabold text-white">How it replaces the headache</h2>
+            </div>
+
+            <div
+                class="space-y-12 relative before:absolute before:inset-0 before:left-4 md:before:left-1/2 before:w-0.5 before:bg-slate-800 pointer-events-none">
+                <div class="relative flex flex-col md:flex-row items-start md:items-center justify-between unique-step"
+                    data-aos="fade-right">
+                    <div class="w-full md:w-[45%] md:text-right order-2 md:order-1 mt-4 md:mt-0">
+                        <h4 class="text-lg font-bold text-white">1. Select Project Root</h4>
+                        <p class="text-sm text-slate-400 mt-2">Point AndroFlit directly to your core React Native or
+                            Flutter workspace files. No initialization steps required.</p>
+                    </div>
+                    <div
+                        class="absolute left-4 md:left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-sky-500 border-4 border-slate-950 flex items-center justify-center z-10 order-1 md:order-2">
+                    </div>
+                    <div class="w-full md:w-[45%] order-3"></div>
+                </div>
+
+                <div class="relative flex flex-col md:flex-row items-start md:items-center justify-between unique-step"
+                    data-aos="fade-left">
+                    <div class="w-full md:w-[45%] order-2 md:order-1"></div>
+                    <div
+                        class="absolute left-4 md:left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-purple-500 border-4 border-slate-950 flex items-center justify-center z-10 order-1 md:order-2">
+                    </div>
+                    <div class="w-full md:w-[45%] pl-0 md:pl-8 order-3 mt-4 md:mt-0">
+                        <h4 class="text-lg font-bold text-white">2. Diagnosed Engine Parsing</h4>
+                        <p class="text-sm text-slate-400 mt-2">The engine breaks down toolchain compatibility status.
+                            Missing dependencies get marked with transparent platform metrics.</p>
+                    </div>
+                </div>
+
+                <div class="relative flex flex-col md:flex-row items-start md:items-center justify-between unique-step"
+                    data-aos="fade-right">
+                    <div class="w-full md:w-[45%] md:text-right order-2 md:order-1 mt-4 md:mt-0">
+                        <h4 class="text-lg font-bold text-white">3. Clean Configuration Isolation</h4>
+                        <p class="text-sm text-slate-400 mt-2">Bridges absolute references like JAVA_HOME and system
+                            environment paths cleanly, ensuring your global environments remain error-free.</p>
+                    </div>
+                    <div
+                        class="absolute left-4 md:left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-emerald-500 border-4 border-slate-950 flex items-center justify-center z-10 order-1 md:order-2">
+                    </div>
+                    <div class="w-full md:w-[45%] order-3"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="creator" class="py-20 max-w-4xl mx-auto px-6 border-t border-slate-900/60">
+        <div data-aos="zoom-in"
+            class="glass-card p-8 md:p-10 rounded-3xl border border-slate-800/80 shadow-2xl relative overflow-hidden flex flex-col md:flex-row items-center gap-8">
+            <div class="absolute top-0 right-0 w-32 h-32 bg-purple-500/5 rounded-full blur-2xl pointer-events-none">
+            </div>
+
+            <div
+                class="w-24 h-24 rounded-2xl bg-gradient-to-br from-sky-400 to-purple-500 flex items-center justify-center text-white shadow-xl shadow-purple-500/10 flex-shrink-0">
+                <i class="fas fa-code text-4xl"></i>
+            </div>
+
+            <div class="text-center md:text-left space-y-3">
+                <p class="text-xs font-bold text-sky-400 uppercase tracking-widest font-mono">Project Architect</p>
+                <h3 class="text-2xl font-extrabold text-white tracking-tight">Muhammad Kamran</h3>
+                <p class="text-sm text-slate-400 leading-relaxed">
+                    Fullstack Developer specializing in building optimized, lightweight developer tools and system
+                    automation configurations. Built AndroFlit to eliminate toolchain friction and resource-draining IDE
+                    dependencies.
+                </p>
+
+                <div class="pt-3 flex flex-wrap justify-center md:justify-start gap-3">
+                    <a href="https://github.com/Kamranb543" target="_blank"
+                        class="flex items-center space-x-2 bg-slate-900 hover:bg-slate-800/80 px-3.5 py-1.5 rounded-lg text-xs text-slate-300 font-medium transition border border-slate-800">
+                        <i class="fab fa-github text-sm text-slate-400"></i>
+                        <span>GitHub Profile</span>
+                    </a>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <footer class="border-t border-slate-900/80 bg-slate-950/20 py-12 px-6 text-xs text-slate-500">
+        <div
+            class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-6 text-center md:text-left">
+            <div class="space-y-1">
+                <p class="font-medium text-slate-400">© 2026 Muhammad Kamran. All rights reserved.</p>
+                <p>Released under the official open-source <span class="text-sky-400/80 font-mono">MIT License</span>.
+                </p>
+            </div>
+            <div class="flex items-center space-x-6">
+                <span class="hover:text-slate-400 transition cursor-help"><i
+                        class="fas fa-shield-alt mr-1.5 text-slate-600"></i> Secure Build</span>
+                <span class="hover:text-slate-400 transition cursor-help"><i
+                        class="fas fa-feather mr-1.5 text-slate-600"></i> Lightweight Engine</span>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        AOS.init({
+            once: true,
+            duration: 800
+        });
+
+        const tabImages = {
+            dashboard: 'assets/dashboard-scanned.png',
+            device: 'assets/device-manager.png',
+            settings: 'assets/settings.png'
+        };
+
+        function switchTab(tabKey) {
+            const imgElement = document.getElementById('screenshot-display');
+            imgElement.style.opacity = '0.3';
+
+            setTimeout(() => {
+                imgElement.src = tabImages[tabKey];
+                imgElement.style.opacity = '1';
+            }, 150);
+
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('bg-sky-500/20', 'text-sky-400', 'border', 'border-sky-500/30');
+                btn.classList.add('text-slate-400');
+            });
+
+            const activeBtn = document.getElementById(`btn-${tabKey}`);
+            activeBtn.classList.remove('text-slate-400');
+            activeBtn.classList.add('bg-sky-500/20', 'text-sky-400', 'border', 'border-sky-500/30');
+        }
+
+        function toggleDropdown() {
+            const dropdown = document.getElementById('downloadDropdown');
+            const arrow = document.getElementById('dropdownArrow');
+
+            if (dropdown.classList.contains('hidden')) {
+                dropdown.classList.remove('hidden');
+                setTimeout(() => {
+                    dropdown.classList.remove('opacity-0', 'scale-95');
+                    dropdown.classList.add('opacity-100', 'scale-100');
+                    arrow.classList.add('rotate-180');
+                }, 10);
+            } else {
+                dropdown.classList.remove('opacity-100', 'scale-100');
+                dropdown.classList.add('opacity-0', 'scale-95');
+                arrow.classList.remove('rotate-180');
+                setTimeout(() => {
+                    dropdown.classList.add('hidden');
+                }, 200);
+            }
+        }
+
+        window.onclick = function (event) {
+            if (!event.target.matches('#dropdownBtn') && !event.target.closest('#dropdownBtn')) {
+                const dropdown = document.getElementById('downloadDropdown');
+                const arrow = document.getElementById('dropdownArrow');
+                if (!dropdown.classList.contains('hidden')) {
+                    dropdown.classList.remove('opacity-100', 'scale-100');
+                    dropdown.classList.add('opacity-0', 'scale-95');
+                    arrow.classList.remove('rotate-180');
+                    setTimeout(() => {
+                        dropdown.classList.add('hidden');
+                    }, 200);
+                }
+            }
+        }
+    </script>
+</body>
+
 </html>
