@@ -1,12 +1,1 @@
-1. right now when i install androflit it works perfectly but one small issue it do installs adb in sdk/platform tools folder but it is not automattically adding env variables for adb or sdk manager (while installation)
-even after downloading jdk (by pressing fix button) it do not add javahome variable also not add jdk bin ->path , also didnt added scrcpy path while installation it is very frustrating for the user 
-2. >[JDK] Extracting [release] (100%): 573/573
->[SDK_Tools] Downloading: 100.0% (141.9 MB / 141.9 MB) @ 0.0 MB/s
->[SDK_Tools] Extracting [README] (99%): 104/104
->[SDK_Platform] Accepting Android SDK licenses...
->[SDK_Platform] Installing Android Platform 36... look at this it installation stuck no progress shown and it is taking tooo much time to  install android platform 36 , its been 10-15 minutes still not installed
-3. we should add browse files from computer (something like this) in dashboard so that if user already have downloaded the jdk or sdk manually our app also have button to recognize it instead of downloading it again
-it should have ability to recognize zip pkgs or extracted pkgs or we can have something like this (i think this is way better approach) in diagnosed requirements we are showing toolchain readlines in that we show which packages
-installed or which are missing what if we show browse pkg from pc beside missing for exacmple 
-it is writting openJDK 17    (browse files from pc or better icon ) missing
-when user press this user can browser and open jdk folder or zip file with this our app will be more efficient
+everything is working perfectly but wants some updates

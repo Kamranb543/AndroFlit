@@ -35,6 +35,9 @@ pub fn get_androflit_dir() -> PathBuf {
 pub fn check_tool_health(app: &AppHandle) -> (bool, bool, bool, bool, Vec<String>) {
     let androflit = get_androflit_dir();
     
+    // Automatically flatten command-line tools if nested
+    crate::flatten_cmdline_tools(&androflit);
+    
     let mut adb_healthy = false;
     let mut scrcpy_healthy = false;
 

@@ -62,6 +62,45 @@ export default function DashboardTab({
   const isBusy = activeTask !== null;
   const [networkError, setNetworkError] = useState(false);
   const [completedPackages, setCompletedPackages] = useState<Set<string>>(new Set());
+  const [activeImportTool, setActiveImportTool] = useState<string | null>(null);
+
+  // Close active dropdown when clicking outside
+  useEffect(() => {
+    const handleOutsideClick = () => {
+      setActiveImportTool(null);
+    };
+    document.addEventListener("click", handleOutsideClick);
+    return () => document.removeEventListener("click", handleOutsideClick);
+  }, []);
+
+  const handleImportTool = async (toolType: string, type: "zip" | "folder") => {
+    try {
+      const selected: string | null = await invoke(type === "zip" ? "select_file" : "select_directory");
+      if (!selected) return;
+
+      setActiveTask("fixing_project");
+      setFixProgress(15);
+      setFixStatus(`Importing ${toolType} from local ${type}...`);
+      setFixLogs(prev => [...prev, `Importing ${toolType} from: ${selected}`]);
+
+      const result: string = await invoke("import_tool_from_path", { toolType, filePath: selected });
+      
+      setFixLogs(prev => [...prev, `SUCCESS: ${result}`, "💡 Note: Environment paths updated. If using tools outside of AndroFlit, please restart your IDE or terminal."]);
+      setFixProgress(100);
+      setFixStatus("Import complete!");
+      
+      setCompletedPackages(prev => new Set([...prev, toolType]));
+
+      if (projectPath) {
+        await onScan(projectPath);
+      }
+    } catch (err: any) {
+      setFixLogs(prev => [...prev, `[ERROR] Import failed: ${err.toString()}`]);
+      setFixStatus("Import failed");
+    } finally {
+      setActiveTask(null);
+    }
+  };
 
   // Listen to per-package completion events for real-time checklist updates
   useEffect(() => {
@@ -359,14 +398,72 @@ export default function DashboardTab({
                             {(health.jdk_healthy || completedPackages.has("jdk")) ? <CheckCircle2 className="w-4 h-4 text-emerald-400" /> : isFixing ? <Loader2 className="w-3 h-3 text-cyan-400 animate-spin" /> : <AlertTriangle className="w-4 h-4 text-amber-400" />}
                             <span className={(health.jdk_healthy || completedPackages.has("jdk")) ? "text-slate-300" : "text-amber-400 font-medium"}>OpenJDK 17</span>
                           </div>
-                          {(health.jdk_healthy || completedPackages.has("jdk")) ? <span className="text-[10px] text-emerald-400 font-bold uppercase">Installed</span> : <span className="text-[10px] text-amber-500 font-bold uppercase">Missing</span>}
+                          <div className="relative flex items-center gap-1.5">
+                            {!(health.jdk_healthy || completedPackages.has("jdk")) && (
+                              <>
+                                <button
+                                  onClick={(e) => { e.stopPropagation(); setActiveImportTool(activeImportTool === "jdk" ? null : "jdk"); }}
+                                  title="Import JDK from PC"
+                                  className="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors"
+                                >
+                                  <FolderOpen className="w-3.5 h-3.5" />
+                                </button>
+                                {activeImportTool === "jdk" && (
+                                  <div className="absolute right-0 bottom-7 z-50 w-36 bg-slate-950 border border-slate-800 rounded-lg shadow-xl py-1 text-xs font-sans">
+                                    <button
+                                      onClick={() => handleImportTool("jdk", "zip")}
+                                      className="w-full px-3 py-2 text-left hover:bg-slate-900 text-slate-300 hover:text-white"
+                                    >
+                                      Import ZIP file
+                                    </button>
+                                    <button
+                                      onClick={() => handleImportTool("jdk", "folder")}
+                                      className="w-full px-3 py-2 text-left hover:bg-slate-900 text-slate-300 hover:text-white"
+                                    >
+                                      Import Folder
+                                    </button>
+                                  </div>
+                                )}
+                              </>
+                            )}
+                            {(health.jdk_healthy || completedPackages.has("jdk")) ? <span className="text-[10px] text-emerald-400 font-bold uppercase">Installed</span> : <span className="text-[10px] text-amber-500 font-bold uppercase">Missing</span>}
+                          </div>
                         </li>
                         <li className="text-xs flex items-center justify-between">
                           <div className="flex items-center gap-2">
                             {(health.sdk_healthy || completedPackages.has("sdk_tools")) ? <CheckCircle2 className="w-4 h-4 text-emerald-400" /> : isFixing ? <Loader2 className="w-3 h-3 text-cyan-400 animate-spin" /> : <AlertTriangle className="w-4 h-4 text-amber-400" />}
                             <span className={(health.sdk_healthy || completedPackages.has("sdk_tools")) ? "text-slate-300" : "text-amber-400 font-medium"}>SDK Cmdline Tools</span>
                           </div>
-                          {(health.sdk_healthy || completedPackages.has("sdk_tools")) ? <span className="text-[10px] text-emerald-400 font-bold uppercase">Installed</span> : <span className="text-[10px] text-amber-500 font-bold uppercase">Missing</span>}
+                          <div className="relative flex items-center gap-1.5">
+                            {!(health.sdk_healthy || completedPackages.has("sdk_tools")) && (
+                              <>
+                                <button
+                                  onClick={(e) => { e.stopPropagation(); setActiveImportTool(activeImportTool === "sdk_tools" ? null : "sdk_tools"); }}
+                                  title="Import SDK Tools from PC"
+                                  className="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors"
+                                >
+                                  <FolderOpen className="w-3.5 h-3.5" />
+                                </button>
+                                {activeImportTool === "sdk_tools" && (
+                                  <div className="absolute right-0 bottom-7 z-50 w-36 bg-slate-950 border border-slate-800 rounded-lg shadow-xl py-1 text-xs font-sans">
+                                    <button
+                                      onClick={() => handleImportTool("sdk_tools", "zip")}
+                                      className="w-full px-3 py-2 text-left hover:bg-slate-900 text-slate-300 hover:text-white"
+                                    >
+                                      Import ZIP file
+                                    </button>
+                                    <button
+                                      onClick={() => handleImportTool("sdk_tools", "folder")}
+                                      className="w-full px-3 py-2 text-left hover:bg-slate-900 text-slate-300 hover:text-white"
+                                    >
+                                      Import Folder
+                                    </button>
+                                  </div>
+                                )}
+                              </>
+                            )}
+                            {(health.sdk_healthy || completedPackages.has("sdk_tools")) ? <span className="text-[10px] text-emerald-400 font-bold uppercase">Installed</span> : <span className="text-[10px] text-amber-500 font-bold uppercase">Missing</span>}
+                          </div>
                         </li>
                         <li className="text-xs flex flex-col gap-1">
                           <div className="flex items-center justify-between">
@@ -374,7 +471,36 @@ export default function DashboardTab({
                               {(!health.missing_tools.some(t => t.startsWith("SDK Platform android")) || completedPackages.has("sdk_platform")) ? <CheckCircle2 className="w-4 h-4 text-emerald-400" /> : isFixing ? <Loader2 className="w-3 h-3 text-cyan-400 animate-spin" /> : <AlertTriangle className="w-4 h-4 text-amber-400" />}
                               <span className={(!health.missing_tools.some(t => t.startsWith("SDK Platform android")) || completedPackages.has("sdk_platform")) ? "text-slate-300" : "text-amber-400 font-medium"}>SDK Platform {health.compile_sdk || 34}</span>
                             </div>
-                            {(!health.missing_tools.some(t => t.startsWith("SDK Platform android")) || completedPackages.has("sdk_platform")) ? <span className="text-[10px] text-emerald-400 font-bold uppercase">Installed</span> : <span className="text-[10px] text-amber-500 font-bold uppercase">Missing</span>}
+                            <div className="relative flex items-center gap-1.5">
+                              {(health.missing_tools.some(t => t.startsWith("SDK Platform android")) && !completedPackages.has("sdk_platform")) && (
+                                <>
+                                  <button
+                                    onClick={(e) => { e.stopPropagation(); setActiveImportTool(activeImportTool === "sdk_platform" ? null : "sdk_platform"); }}
+                                    title="Import SDK Platform from PC"
+                                    className="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors"
+                                  >
+                                    <FolderOpen className="w-3.5 h-3.5" />
+                                  </button>
+                                  {activeImportTool === "sdk_platform" && (
+                                    <div className="absolute right-0 bottom-7 z-50 w-36 bg-slate-950 border border-slate-800 rounded-lg shadow-xl py-1 text-xs font-sans">
+                                      <button
+                                        onClick={() => handleImportTool("sdk_platform", "zip")}
+                                        className="w-full px-3 py-2 text-left hover:bg-slate-900 text-slate-300 hover:text-white"
+                                      >
+                                        Import ZIP file
+                                      </button>
+                                      <button
+                                        onClick={() => handleImportTool("sdk_platform", "folder")}
+                                        className="w-full px-3 py-2 text-left hover:bg-slate-900 text-slate-300 hover:text-white"
+                                      >
+                                        Import Folder
+                                      </button>
+                                    </div>
+                                  )}
+                                </>
+                              )}
+                              {(!health.missing_tools.some(t => t.startsWith("SDK Platform android")) || completedPackages.has("sdk_platform")) ? <span className="text-[10px] text-emerald-400 font-bold uppercase">Installed</span> : <span className="text-[10px] text-amber-500 font-bold uppercase">Missing</span>}
+                            </div>
                           </div>
                           {health.sdk_platform_path && (
                             <p className="text-[9px] text-slate-600 font-mono pl-6 break-all" title={health.sdk_platform_path}>
@@ -387,14 +513,72 @@ export default function DashboardTab({
                             {health.adb_healthy ? <CheckCircle2 className="w-4 h-4 text-emerald-400" /> : <AlertTriangle className="w-4 h-4 text-amber-400" />}
                             <span className={health.adb_healthy ? "text-slate-300" : "text-amber-400 font-medium"}>ADB Engine</span>
                           </div>
-                          {health.adb_healthy ? <span className="text-[10px] text-emerald-400 font-bold uppercase">Installed</span> : <span className="text-[10px] text-amber-500 font-bold uppercase">Missing</span>}
+                          <div className="relative flex items-center gap-1.5">
+                            {!health.adb_healthy && (
+                              <>
+                                <button
+                                  onClick={(e) => { e.stopPropagation(); setActiveImportTool(activeImportTool === "adb" ? null : "adb"); }}
+                                  title="Import ADB from PC"
+                                  className="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors"
+                                >
+                                  <FolderOpen className="w-3.5 h-3.5" />
+                                </button>
+                                {activeImportTool === "adb" && (
+                                  <div className="absolute right-0 bottom-7 z-50 w-36 bg-slate-950 border border-slate-800 rounded-lg shadow-xl py-1 text-xs font-sans">
+                                    <button
+                                      onClick={() => handleImportTool("adb", "zip")}
+                                      className="w-full px-3 py-2 text-left hover:bg-slate-900 text-slate-300 hover:text-white"
+                                    >
+                                      Import ZIP file
+                                    </button>
+                                    <button
+                                      onClick={() => handleImportTool("adb", "folder")}
+                                      className="w-full px-3 py-2 text-left hover:bg-slate-900 text-slate-300 hover:text-white"
+                                    >
+                                      Import Folder
+                                    </button>
+                                  </div>
+                                )}
+                              </>
+                            )}
+                            {health.adb_healthy ? <span className="text-[10px] text-emerald-400 font-bold uppercase">Installed</span> : <span className="text-[10px] text-amber-500 font-bold uppercase">Missing</span>}
+                          </div>
                         </li>
                         <li className="text-xs flex items-center justify-between">
                           <div className="flex items-center gap-2">
                             {health.scrcpy_healthy ? <CheckCircle2 className="w-4 h-4 text-emerald-400" /> : <AlertTriangle className="w-4 h-4 text-amber-400" />}
                             <span className={health.scrcpy_healthy ? "text-slate-300" : "text-amber-400 font-medium"}>Scrcpy Engine</span>
                           </div>
-                          {health.scrcpy_healthy ? <span className="text-[10px] text-emerald-400 font-bold uppercase">Installed</span> : <span className="text-[10px] text-amber-500 font-bold uppercase">Missing</span>}
+                          <div className="relative flex items-center gap-1.5">
+                            {!health.scrcpy_healthy && (
+                              <>
+                                <button
+                                  onClick={(e) => { e.stopPropagation(); setActiveImportTool(activeImportTool === "scrcpy" ? null : "scrcpy"); }}
+                                  title="Import Scrcpy from PC"
+                                  className="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors"
+                                >
+                                  <FolderOpen className="w-3.5 h-3.5" />
+                                </button>
+                                {activeImportTool === "scrcpy" && (
+                                  <div className="absolute right-0 bottom-7 z-50 w-36 bg-slate-950 border border-slate-800 rounded-lg shadow-xl py-1 text-xs font-sans">
+                                    <button
+                                      onClick={() => handleImportTool("scrcpy", "zip")}
+                                      className="w-full px-3 py-2 text-left hover:bg-slate-900 text-slate-300 hover:text-white"
+                                    >
+                                      Import ZIP file
+                                    </button>
+                                    <button
+                                      onClick={() => handleImportTool("scrcpy", "folder")}
+                                      className="w-full px-3 py-2 text-left hover:bg-slate-900 text-slate-300 hover:text-white"
+                                    >
+                                      Import Folder
+                                    </button>
+                                  </div>
+                                )}
+                              </>
+                            )}
+                            {health.scrcpy_healthy ? <span className="text-[10px] text-emerald-400 font-bold uppercase">Installed</span> : <span className="text-[10px] text-amber-500 font-bold uppercase">Missing</span>}
+                          </div>
                         </li>
                       </ul>
                     </div>

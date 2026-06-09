@@ -178,15 +178,17 @@ pub fn wipe_cache(_app: &tauri::AppHandle) -> Result<(), String> {
     
     // Wiping User Registry environment variables and Path registrations
     let ps_script = "$current = [Environment]::GetEnvironmentVariable('Path', 'User'); \
-                     $paths = $current.Split(';'); \
-                     $newPaths = @(); \
-                     foreach ($p in $paths) { \
-                         if ($p -and $p -notlike '*androflit*') { \
-                             $newPaths += $p; \
+                     if ($current) { \
+                         $paths = $current.Split(';'); \
+                         $newPaths = @(); \
+                         foreach ($p in $paths) { \
+                             if ($p -and $p -notlike '*androflit*') { \
+                                 $newPaths += $p; \
+                             } \
                          } \
+                         $new = $newPaths -join ';'; \
+                         [Environment]::SetEnvironmentVariable('Path', $new, 'User'); \
                      } \
-                     $new = $newPaths -join ';'; \
-                     [Environment]::SetEnvironmentVariable('Path', $new, 'User'); \
                      [Environment]::SetEnvironmentVariable('ANDROID_HOME', $null, 'User'); \
                      [Environment]::SetEnvironmentVariable('JAVA_HOME', $null, 'User');";
 
