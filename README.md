@@ -1,33 +1,47 @@
 # 📱 AndroFlit
 
 <p align="center">
-  <img src="public/logo.png" alt="AndroFlit Logo" width="300" />
+  <img src="public/logo.png" alt="AndroFlit Logo" width="280" />
 </p>
 
-**AndroFlit** is a premium, open-source desktop manager designed for React Native and Flutter developers on Windows. It automates the tedious setup of mobile development environments, repairs missing toolchains, and provides high-performance, zero-configuration device screen mirroring directly in one unified, modern dashboard.
+<p align="center">
+  <strong>Streamline your mobile environment. Configure toolchains in a single click.</strong><br>
+  An ultra-lightweight, standalone workspace utility built to scan, install, and automate Android SDK and JDK configurations for cross-platform workflows.
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License MIT" />
+  <img src="https://img.shields.io/badge/Platform-Windows-blue?style=flat&logo=windows" alt="Platform Windows" />
+  <img src="https://img.shields.io/badge/Built%20With-Tauri%20%7C%20Rust%20%7C%20React-purple" alt="Tech Stack" />
+</p>
 
 ---
 
-## ✨ Key Features
+## ⚡ The Philosophy
 
-1. **📦 Automated Mobile Environment Repair:**
-   - Detects React Native and Flutter projects.
-   - Automatically downloads, extracts, and configures the exact required **Java Development Kit (JDK 17)** and **Android SDK Command-Line Tools**.
-   - Identifies the required `compileSdkVersion` of your loaded project and downloads the corresponding **Android SDK Platform** (e.g. API Level 34) automatically.
-2. **🌐 Background License Auto-Acceptance:**
-   - Auto-accepts all Android SDK licenses in the background during installation, avoiding silent command-line hangs.
-3. **🔌 Zero-Config Screen Mirroring:**
-   - Bundles high-performance screen mirroring powered by a local `scrcpy` engine.
-   - Run latency-free screen mirroring with one click—no command-line setup required.
-4. **⚙️ Persistent Environment Variable Registry:**
-   - Automatically and permanently configures user-level environment variables on Windows:
-     * Sets **`JAVA_HOME`** pointing to AndroFlit's OpenJDK folder.
-     * Sets **`ANDROID_HOME`** pointing to AndroFlit's Android SDK folder.
-     * Registers `java`, `javac` (JDK), `adb` (platform-tools), `scrcpy`, and `sdkmanager` (cmdline-tools) directly in your Windows User **`Path`**.
-5. **🧹 Deep Cache Cleaner:**
-   - Deletes all local downloads, caches, and bundled binaries with one click to let you test your configuration from a starting slate.
-6. **🎯 Robust Device Detection:**
-   - Filters out adb server start logs and daemon messages to ensure 100% accurate device listing.
+Setting up local development environments for **React Native CLI** and **Flutter** shouldn't mean sacrificing your system's memory, battery life, and storage to massive background processes or fighting cryptic path variables.
+
+**AndroFlit is not an IDE or a code editor replacement.** It is a smart, purpose-built companion utility. Instead of forcing you through confusing manual environment configurations, AndroFlit reads what your workspace projects actually require and sets up the precise toolchain dependencies for you—leaving you fully isolated to build inside fast editors like VS Code.
+
+---
+
+## ✨ Core Architecture Ecosystem
+
+### 📦 1. On-Demand Toolchain Provisioning
+* **Dynamic Target Parsing:** Select any workspace root folder. The parsing engine scans your Android Gradle Plugins (`build.gradle`), checks your target hooks (`compileSdkVersion`), and flags exact missing versions.
+* **Granular Extraction:** Automates background downloads for the specific **Java Development Kit (JDK 17)**, **Android SDK Command-Line Tools**, and target API levels without downloading unnecessary extras.
+* **Silent License Pipeline:** Automatically processes and accepts all required Android SDK compiler licenses in the background, neutralizing command-line hangs.
+
+### 🔌 2. High-Performance Device Workspace
+* **Zero-Config Screen Mirroring:** Integrates a localized `scrcpy` and `adb` engine directly into the application. Mirror physical Android hardware over high-speed USB layers in real time with absolute zero setup friction.
+* **Raw Log Cleaning:** Intelligently isolates and filters out standard `adb` background daemon notifications to guarantee 100% stable, precise attached hardware tracking.
+
+### ⚙️ 3. Persistent Registry Management
+* **System-Level Environmental Bindings:** Safely records environment registries across Windows profiles persistently. Registers custom user hooks:
+  * **`JAVA_HOME`** $\rightarrow$ Points cleanly to AndroFlit's dynamic OpenJDK repository.
+  * **`ANDROID_HOME`** $\rightarrow$ Points directly to AndroFlit's Android SDK profile folder.
+* **Binary Paths:** Mounts absolute executable variables for `java`, `javac`, `adb`, `scrcpy`, and `sdkmanager` seamlessly to your Windows User **`Path`**.
+* **Isolated Slates:** Built-in deep cache cleanup allows you to wipe all workspace dependencies, local binaries, and cache variables in a single click to reset clean testing states.
 
 ---
 
@@ -59,7 +73,9 @@ Open a **new** PowerShell window and run:
 ---
 
 ## 🛠️ Development & Building
-
+### Stack
+- Tauri V2 (React, Vite, TailwindCSS, TypeScript)
+- Rust
 ### Prerequisites
 - [Node.js](https://nodejs.org/) (v16+)
 - [Rust & Cargo](https://www.rust-lang.org/tools/install)
